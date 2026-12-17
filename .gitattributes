@@ -5,3 +5,4 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
 .githooks/* text eol=lf
+.claude/hooks/* text eol=lf

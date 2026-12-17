@@ -21,3 +21,5 @@ Thumbs.db
 
 # --- Logs ---
 *.log
+# Claude Code personal settings (team settings in .claude/settings.json ARE committed)
+.claude/settings.local.json
