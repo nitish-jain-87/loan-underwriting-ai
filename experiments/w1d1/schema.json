@@ -1,0 +1,44 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "type" : "object",
+  "properties" : {
+    "applicantName" : {
+      "type" : "string",
+      "description" : "Applicant's full name exactly as written. null if not stated."
+    },
+    "employmentStatus" : {
+      "type" : "string",
+      "enum" : [ "EMPLOYED", "SELF_EMPLOYED", "UNEMPLOYED", "RETIRED", "STUDENT" ],
+      "description" : "Employment status. null if not stated."
+    },
+    "incomeAmount" : {
+      "type" : "number",
+      "description" : "Income amount exactly as written, as a plain number without currency signs or commas. Do not convert between monthly and yearly. null if not stated."
+    },
+    "incomePeriod" : {
+      "type" : "string",
+      "enum" : [ "YEARLY", "MONTHLY" ],
+      "description" : "YEARLY if the income is per year, MONTHLY if it is per month. null if not stated."
+    },
+    "monthlyDebtPayments" : {
+      "type" : "number",
+      "description" : "Total monthly payments on existing debts, as a plain number. 0 if the applicant says they have no debts. null if not stated."
+    },
+    "purpose" : {
+      "type" : "string",
+      "enum" : [ "HOME_PURCHASE", "REFINANCE", "AUTO", "PERSONAL", "BUSINESS", "EDUCATION", "OTHER" ],
+      "description" : "Purpose of the loan. null if not stated."
+    },
+    "requestedAmount" : {
+      "type" : "number",
+      "description" : "Loan amount the applicant asks for, as a plain number. null if not stated."
+    },
+    "termMonths" : {
+      "type" : "integer",
+      "format" : "int32",
+      "description" : "Loan term in months, as written. null if not stated."
+    }
+  },
+  "required" : [ "applicantName", "employmentStatus", "incomeAmount", "incomePeriod", "monthlyDebtPayments", "purpose", "requestedAmount", "termMonths" ],
+  "additionalProperties" : false
+}
