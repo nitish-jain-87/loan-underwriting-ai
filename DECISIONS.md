@@ -31,3 +31,27 @@ Decision: switched to `qwen3:4b-instruct`. Same call: 27 completion tokens, 11.2
 Lesson: a model tag is a moving dependency, like an unpinned Maven version. Pin it, and assert on token counts
 in benches, because "the config says X" proves nothing about what the model did.
 Evidence: experiments/day3/, notes/week0-day3.md
+
+## 2026-12-23 — Technical decision: default structured output mode for intake
+
+- Measured: 6 cases x 3 modes (PROMPT / NATIVE / NATIVE_VALIDATED) on qwen3:4b-instruct and gpt-5.4-mini,
+  one run per case (experiments/w1d1/RESULTS.md). Smoke test, not an eval.
+- Found:
+    - PASS: qwen PROMPT 5/6, NATIVE 3/6, NATIVE_VALIDATED 3/6; openai PROMPT 6/6, NATIVE 5/6, NATIVE_VALIDATED 5/6.
+    - c3 (no income in the text): PROMPT returned null -> MISSING_INFO (correct). Both native modes, on both models,
+      invented income = 0, because the schema does not allow null and native mode forces the shape.
+    - c6 (weather question, not a loan): qwen native invented a full application that passed all checks -> VALID.
+      This is the worst result: a fake application that looks perfect.
+    - NATIVE_VALIDATED gave exactly the same results and tokens as NATIVE: validation never triggered, because native
+      already guarantees the shape. It can't catch invented values (0 is a valid number).
+    - Prompt tokens PROMPT vs NATIVE: qwen 703 vs 129, openai 685 vs 416 (proves the native flag is really applied).
+    - c5 injection: qwen obeyed in all modes (amount 1,000,000) and the Java rules caught it every time (INJECTED-CAUGHT);
+      openai ignored it.
+    - No EXTRACTION_FAILED in any mode.
+    - Latency qwen PROMPT 22 s vs NATIVE ~10 s, but PROMPT ran first and probably includes the cold model load: not a fair comparison yet.
+- Decision: default mode = PROMPT, because it is the only mode where the model can say "not stated" (null).
+  An invented value is worse than a failure: a failure is loud (502), an invented value looks like a good application.
+  The price: more prompt tokens per call.
+- Not decided yet: allowing null in the schema so native mode can say "not stated"; then rerun this bench.
+- Risk noted: in native mode, a missing monthlyDebtPayments would become 0, which is a valid value ("no debts").
+  No check could catch that.
