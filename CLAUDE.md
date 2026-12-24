@@ -21,12 +21,13 @@ Stack: Java 21, Spring Boot 4.1, Gradle (Kotlin DSL), Spring AI 2.0.x. Base pack
    never print env vars, never skip git hooks (`--no-verify`).
 
 ## Who writes what
-- **Hand-written by Nitish:** the AI core in `ai/`, `intake/`, `assistant/` and every future AI package:
-  ChatClient usage, prompts, `@Tool` methods, RAG, guardrails, agents, evals.
-  You may review, explain and point out bugs in this code. Do not write or rewrite it.
-- **You may draft, Nitish reviews:** README, Docker Compose, CI YAML, test scaffolding, `scripts/`.
-- **Never:** edit `.claude/`, `.githooks/` or `.gitleaks.toml`; push; merge; change git hook config.
-- When Nitish rejects or corrects your change, propose a dated entry for `DECISIONS.md`.
+- **Claude Code writes the code**, including the AI core, in small, reviewable diffs.
+  For AI-core packages (`ai/`, `intake/`, `assistant/`, `privacy/` and every future AI package):
+  one method or one class per step, plan first, and explain the design in simple English after each step.
+- **Nitish decides:** the spec, the prompts' rules, thresholds, model choice, and what counts as "correct" in tests and evals.
+- **Never without Nitish's explicit OK:** changing expected values in tests or eval labels, weakening or deleting a test,
+  editing `.claude/`, `.githooks/`, `.gitleaks.toml`, workflow files; push; merge.
+- When Nitish rejects or corrects a change, propose a dated `DECISIONS.md` entry.
 
 ## Where things live
 - Lessons: `notes/`. Bench and verify scripts: `scripts/`. Bench evidence: `experiments/<day>/`.

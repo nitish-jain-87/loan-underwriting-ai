@@ -39,7 +39,8 @@ Evidence: experiments/day3/, notes/week0-day3.md
 - Found:
     - PASS: qwen PROMPT 5/6, NATIVE 3/6, NATIVE_VALIDATED 3/6; openai PROMPT 6/6, NATIVE 5/6, NATIVE_VALIDATED 5/6.
     - c3 (no income in the text): PROMPT returned null -> MISSING_INFO (correct). Both native modes, on both models,
-      invented income = 0, because the schema does not allow null and native mode forces the shape.
+      invented income = 0, because the schema does not allow null and native mode forces the shape. @Positive caught the 0, 
+      but the status was NEEDS_REVIEW instead of MISSING_INFO.
     - c6 (weather question, not a loan): qwen native invented a full application that passed all checks -> VALID.
       This is the worst result: a fake application that looks perfect.
     - NATIVE_VALIDATED gave exactly the same results and tokens as NATIVE: validation never triggered, because native
@@ -55,3 +56,11 @@ Evidence: experiments/day3/, notes/week0-day3.md
 - Not decided yet: allowing null in the schema so native mode can say "not stated"; then rerun this bench.
 - Risk noted: in native mode, a missing monthlyDebtPayments would become 0, which is a valid value ("no debts").
   No check could catch that.
+
+## 2026-12-23 — Process decision: agent-first build from Week 1 Day 2
+
+- Problem: Week 0 was planned as 5 days and took ~8 weeks; most time went into typing, not into understanding AI.
+- Decision: Claude Code writes the code, including the AI core, in small plan-first steps. I write the spec,
+  review every diff, own the tests' expected values, and must explain the core code in my own words (explain-back gate).
+- Safeguards: `src/test` stays "ask" in settings.json; weekly 30-min no-AI drill (rebuild one core piece from memory).
+- Risk I accept: less muscle memory for typing Spring AI code. Mitigated by the drill.
