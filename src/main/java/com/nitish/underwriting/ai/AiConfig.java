@@ -19,13 +19,20 @@ public class AiConfig {
      * instead of a message that tells you what to do.
      */
     @Bean
-    ChatClient chatClient(Environment environment, ObjectProvider<ChatClient.Builder> builder) {
+    ChatClient chatClient(Environment environment,
+                          ObjectProvider<ChatClient.Builder> builder,
+                          PiiMaskingAdvisor piiMaskingAdvisor) {
         String provider = AiProviderGuard.requireExactlyOneProvider(environment.getActiveProfiles());
         if ("openai".equals(provider)) {
             log.warn("AI provider: OpenAI. Applicant text LEAVES this machine. Use fake data only.");
         } else {
             log.info("AI provider: local Ollama. Applicant text stays on this machine.");
         }
-        return builder.getObject().build();
+        return configure(builder.getObject(), piiMaskingAdvisor);
+    }
+
+    /** The only place a ChatClient is configured. Package-private so the wiring test runs this exact code. */
+    static ChatClient configure(ChatClient.Builder builder, PiiMaskingAdvisor piiMaskingAdvisor) {
+        return builder.defaultAdvisors(piiMaskingAdvisor).build();
     }
 }
