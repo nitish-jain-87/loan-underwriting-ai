@@ -2,8 +2,8 @@
 # =====================================================================
 # verify-w1d2.sh  -  checks Week 1 Day 2 (PII masking advisor, agent-first)
 # Run from the repo root in Git Bash, AFTER:
-#   ./gradlew build, both bench runs + report, the log file, explain-back file,
-#   commit + push.
+#   ./gradlew build, both bench runs + report, the log file, commit + push.
+# (Explain-back file removed 2026-12-29: the questions and answers are in the lesson, Step 6.)
 # FAIL = must fix. WARN = look at it and tell me in the review.
 # =====================================================================
 set -u
@@ -34,17 +34,16 @@ check "DECISIONS.md: agent-first process decision"       grep -qiE 'agent-first|
 echo "== 1. Files"
 for f in "$MASKER" "$ADVISOR" "$CONFIG" \
          $TST/privacy/PiiMaskerTest.java $TST/ai/PiiMaskingWiringTest.java $TST/ai/ChatClientGuardTest.java \
-         notes/week1-day2.md scripts/bench-w1d2.sh scripts/verify-w1d2.sh experiments/w1d2/explain-back.md; do
+         notes/week1-day2.md scripts/bench-w1d2.sh scripts/verify-w1d2.sh; do
   check "exists and not empty: $f" test -s "$f"
 done
 
 echo "== 2. The masker (plain Java)"
-for t in EMAIL PHONE SSN CARD NAME; do
+for t in EMAIL PHONE SSN CARD NAME DOB; do
   check "masker handles $t" grep -q "$t" "$MASKER"
 done
 check     "card numbers are checked with Luhn (no masking of random digit runs)" grep -qi 'luhn' "$MASKER"
 check     "there is a restore method"                       grep -q 'restore' "$MASKER"
-check     "your hand change: DOB detector"                  grep -q 'DOB' "$MASKER"
 check_not "masker does not log (it holds the raw PII)"      grep -qE 'log\.[a-z]+\(' "$MASKER"
 
 echo "== 3. The advisor (the one door)"
@@ -84,7 +83,8 @@ for label in qwen3-4b openai; do
     [ -s "$f" ] || continue
     files=$((files + 1)); j=$(cat "$f")
     case "$(cat "$h" 2>/dev/null)" in 200|502) ;; *) bad_http=$((bad_http + 1)) ;; esac
-    printf '%s' "$j" | grep -qE '\[(NAME|EMAIL|PHONE|SSN|CARD|DOB)_[0-9]+\]' && leaks=$((leaks + 1))
+    # with OR without brackets: a small model may drop them ("NAME_1")
+    printf '%s' "$j" | grep -qE '(NAME|EMAIL|PHONE|SSN|CARD|DOB)_[0-9]+' && leaks=$((leaks + 1))
     if [ "$(field "$j" status)" = EXTRACTION_FAILED ]; then
       failed=$((failed + 1))
     else
@@ -95,7 +95,7 @@ for label in qwen3-4b openai; do
   if [ "$files" -eq 8 ]; then ok "$label: 8/8 result files"; else bad "$label: $files/8 result files"; fi
   if [ "$bad_http" -eq 0 ]; then ok "$label: only HTTP 200/502"; else bad "$label: $bad_http runs with other HTTP codes"; fi
   if [ "$wrong_model" -eq 0 ]; then ok "$label: model is $want* in every successful run"; else bad "$label: $wrong_model runs with the wrong model"; fi
-  if [ "$leaks" -eq 0 ]; then ok "$label: no [TYPE_n] placeholder reached the client (restore works)"; else bad "$label: $leaks responses contain placeholders (restore broken)"; fi
+  if [ "$leaks" -eq 0 ]; then ok "$label: no placeholder (NAME_1 or [NAME_1]) reached the client"; else bad "$label: $leaks responses contain placeholders (restore broken)"; fi
   if [ "$no_usage" -eq 0 ]; then ok "$label: token usage survived the advisor"; else bad "$label: $no_usage runs lost usage metadata (advisor drops ChatResponse metadata?)"; fi
   if [ "$failed" -eq 0 ]; then ok "$label: no EXTRACTION_FAILED"; else warn "$label: $failed EXTRACTION_FAILED (send me the 'error' values)"; fi
 done
@@ -112,15 +112,7 @@ else
   if [ "$hits" -eq 0 ]; then ok "no fake PII values in the app log"; else bad "$hits log lines contain fake PII (grep -nE to find them)"; fi
 fi
 
-echo "== 7. Explain-back"
-EB=experiments/w1d2/explain-back.md
-lines=$(grep -c . "$EB" 2>/dev/null)
-if [ "${lines:-0}" -ge 15 ]; then ok "explain-back has $lines lines"; else bad "explain-back too short (${lines:-0} lines, need >= 15)"; fi
-check "explain-back covers the advisor order"          grep -qi 'order' "$EB"
-check "explain-back records what Claude Code corrected" grep -qiE 'wrong|missing|correct' "$EB"
-check_not "explain-back has no real-looking PII"        grep -qE '[0-9]{3}-[0-9]{2}-[0-9]{4}' "$EB"
-
-echo "== 8. Git"
+echo "== 7. Git"
 check "working tree clean (everything committed)" test -z "$(git status --porcelain 2>&1)"
 up=$(git rev-parse '@{u}' 2>/dev/null)
 if [ -n "$up" ] && [ "$(git rev-parse HEAD)" = "$up" ]; then ok "HEAD is pushed"; else bad "HEAD is not pushed"; fi

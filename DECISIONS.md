@@ -61,6 +61,6 @@ Evidence: experiments/day3/, notes/week0-day3.md
 
 - Problem: Week 0 was planned as 5 days and took ~8 weeks; most time went into typing, not into understanding AI.
 - Decision: Claude Code writes the code, including the AI core, in small plan-first steps. I write the spec,
-  review every diff, own the tests' expected values, and must explain the core code in my own words (explain-back gate).
+  review every diff, own the tests' expected values.
 - Safeguards: `src/test` stays "ask" in settings.json; weekly 30-min no-AI drill (rebuild one core piece from memory).
 - Risk I accept: less muscle memory for typing Spring AI code. Mitigated by the drill.

@@ -1,7 +1,7 @@
 # Week 1 · Day 2 — PII masking as one door every model call must go through
 
 **Format:** the new **agent-first** format (first day). Claude Code writes the code. You write the spec (what the code must do), check the plan, review the diff, and prove you understand it.
-**Time:** about 2.5–3 hours: Step 0 ~20 min, reading ~40 min, building with Claude Code ~70 min, bench + logs ~25 min, explain-back ~20 min, verify + push ~10 min.
+**Time:** about 2.5–3 hours: Step 0 ~20 min, reading ~40 min, building with Claude Code ~70 min, bench + logs ~25 min, reading the Q&A ~10 min, verify + push ~10 min.
 **Where this file goes:** `notes/week1-day2.md` in the repo. **Copy it there first:** Claude Code will read it.
 **Scripts for today:** `scripts/bench-w1d2.sh`, `scripts/verify-w1d2.sh`.
 **Evidence folder:** `experiments/w1d2/`.
@@ -25,7 +25,7 @@ Every build step has the same parts:
 
 For **core AI code** (today: the masker and the advisor), there is also a **Core walk-through**: the expected code with a line-by-line explanation, so you can check the agent's version against it. For **plumbing** (config wiring, tests, scripts), there is only a review checklist. If one line is unclear, ask Claude Code: `Explain line N of <file> in simple English.`
 
-**New blocking gate:** you can explain today's core code in your own words (Step 6). Working code you can't explain is not accepted.
+**Changed 2026-12-29:** no explain-back file. Step 6 has the questions with full answers to read.
 
 **Plan mode in Claude Code:** press **Shift+Tab** until the status line at the bottom shows plan mode. In plan mode Claude Code only reads and plans; it doesn't edit files. Press Shift+Tab again to leave plan mode. The plan prompts below also say "do not edit files yet", in case the mode is not on.
 
@@ -50,7 +50,6 @@ For **core AI code** (today: the masker and the advisor), there is also a **Core
 | NER | Named Entity Recognition: an ML model that finds names, places, companies in text. Better than regex for names, but heavier. |
 | Luhn check | A simple checksum that every real card number passes. Random digit runs usually fail it. |
 | false positive / false negative | Masked something that isn't PII / missed real PII. |
-| explain-back | You explain the code in your own words, and Claude Code looks for mistakes in your explanation. |
 
 ---
 
@@ -98,7 +97,7 @@ This is a real decision, and it's a good interview story ("how I use coding agen
 
 - Problem: Week 0 was planned as 5 days and took ~8 weeks; most time went into typing, not into understanding AI.
 - Decision: Claude Code writes the code, including the AI core, in small plan-first steps. I write the spec,
-  review every diff, own the tests' expected values, and must explain the core code in my own words (explain-back gate).
+  review every diff, own the tests' expected values, and read a question-and-answer review of the core code each day.
 - Safeguards: `src/test` stays "ask" in settings.json; weekly 30-min no-AI drill (rebuild one core piece from memory).
 - Risk I accept: less muscle memory for typing Spring AI code. Mitigated by the drill.
 ```
@@ -799,34 +798,47 @@ If extraction got worse because the small model mishandles placeholders, **don't
 
 ---
 
-## Step 6 — Explain-back (blocking gate)
+## Step 6 — Read: the core code, questions with answers
 
-**In simple words.** You teach it back. If you can explain it without looking at the code, you understand it. If you can't, you found the gap before an interviewer does.
+You don't write anything here. Good way to use it: read the question, say your answer out loud, then read mine.
 
-1. Create `experiments/w1d2/explain-back.md`. Write, **without looking at the code**, in your own words (simple English is perfect), 10–20 lines covering:
-   - what we mask, how each type is found, and the order;
-   - where the key sheet lives, and why not in a field;
-   - what the advisor order number does for chat memory and tool calls;
-   - what the advisor **cannot** see (two things);
-   - how restore works, and what must not get lost;
-   - how we know there's no second door;
-   - two known gaps.
-2. Give it to Claude Code with this prompt (paste your text at the end):
+**1. What do we mask, how do we find it, and in which order?**
+Order: EMAIL → SSN → DOB → CARD → PHONE → NAME. The first five have a fixed shape, so a regex (a text pattern) finds them.
+CARD also needs the Luhn check (a checksum that real card numbers pass), so a normal order number is not masked.
+NAME has no fixed shape. We find it only after a cue (a signal) such as "my name is" or "I am".
+CARD runs before PHONE, so a piece of a card number is never taken for a phone number.
 
-```text
-I will explain how PII masking works in our app, in my own words. Your job: find what is wrong or missing.
-Do not just agree. Check every sentence against the real code in privacy/PiiMasker.java, ai/PiiMaskingAdvisor.java
-and ai/AiConfig.java. List each mistake or missing point with the line of code that shows it.
-Then ask me one follow-up question an interviewer would ask, and wait for my answer.
+**2. Where does the key sheet live, and why not in a field?**
+It is a local variable (`originals`) in `PiiMaskingAdvisor.adviseCall`. Spring creates only one advisor object, and all requests
+share it. With a field, Maria's name could be written into Tom's answer. A local variable belongs to one call and is then gone.
 
-My explanation:
-<paste your text here>
-```
+**3. What does the order number do for chat memory and tool calls?**
+A lower number is further outside: first on the way in, last on the way out. Masking is +100, memory is +200, tool calling is +300.
+So memory saves `[NAME_1]`, not "Maria Lopez", and the tool rounds also see only masked text.
 
-3. Answer its follow-up question. Then add to the file, under your explanation: `## What Claude Code corrected` (its list, short) and `## My follow-up answer`.
-4. Fake data only in this file. Write "an SSN" or "a card number" instead of numbers: the verify script fails if it finds anything shaped like an SSN.
+**4. What can the advisor NOT see?**
+(a) Tool results: they are added further inside, after masking ran. Today they are only scores. A tool that returns a name must
+mask it itself. (b) Calls that don't use our `ChatClient`, for example code that calls `ChatModel` directly.
+The guard test does not look for direct `ChatModel` use.
 
-**Honest note:** a model that reviews your explanation tends to be polite. The prompt says "do not just agree", and that helps, but it's not perfect. The real test is the weekly no-AI drill (30 min, no Claude Code): this week, write `PiiMasker.mask` for EMAIL and SSN from memory, with one test. If you can't, this topic gets another explain-back next week.
+**5. How does restore work, and what must not get lost?**
+It looks for each placeholder in the answer and puts the original value back. Then we must build a new response object, because
+the old one can't be changed. We must copy the model name, token usage, finish reason and tool calls. If we forget them,
+nothing crashes, but the token count is lost, and later the cost numbers are wrong.
+
+**6. What if the model changes the placeholder?**
+This really happened. In 2 cases (c3 and p2), qwen3:4b returned `NAME_1` without brackets. An exact search for `[NAME_1]` found nothing,
+so the client got `applicantName: "NAME_1"` (in p2 even with status `VALID`). gpt-5.4-mini kept the brackets. Fix: restore also accepts the
+placeholder without brackets. Lesson: a placeholder that comes back from a model is model output, so don't trust its exact form.
+
+**7. How do we know there is no second door?**
+`ChatClientGuardTest` reads all source files and fails if any class except `AiConfig` builds a `ChatClient`.
+`PiiMaskingWiringTest` uses the real `AiConfig.configure` with a fake model that records what it received.
+
+**8. Which gaps do we know about?**
+Names without a cue ("please contact Daniel Kim"), an SSN without dashes, addresses, and dates such as "April 12, 1985".
+In the chat assistant, `[NAME_1]` can mean two different people in two turns, because each call has its own key sheet.
+Loan and income amounts are not masked on purpose: the model needs them.
 
 ---
 
@@ -874,7 +886,7 @@ A: The advisor is a singleton shared by all requests. A field would be shared st
 A: Three ways. A unit test suite for the masker, including false positives (amounts, non-Luhn numbers) and the documented gap. A wiring test that uses the production configuration with a fake `ChatModel`, which records exactly what the provider would receive. And an end-to-end bench + log scan: 8 cases on two models, checking that names come back correctly, no placeholder leaks, and the app log contains none of the fake PII.
 
 **Q8. You now let a coding agent write your AI code. How do you make sure you understand it?**
-A: Plan first, then small diffs, one class at a time. I write the spec and own the tests' expected values; the agent must ask before changing a test. For core code I check the agent's version against a reference walk-through, explain it back in my own words and let the agent find my mistakes, and once a week I rebuild one core piece from memory without AI. Every correction I make goes into `DECISIONS.md`.
+A: Plan first, then small diffs, one class at a time. I write the spec and own the tests' expected values; the agent must ask before changing a test. For core code I check the agent's version against a reference walk-through, study a question-and-answer review of it, and once a week I rebuild one core piece from memory without AI. Every correction I make goes into `DECISIONS.md`.
 
 ---
 

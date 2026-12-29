@@ -37,6 +37,7 @@ want_name() {
   case "$1" in
     c1-clean|p1-all-pii) echo "Maria Lopez" ;;
     c2-monthly|p2-card)  echo "Tom Becker" ;;
+    c3-no-income)        echo "Priya Shah" ;;
     c4-rules)            echo "Kevin Wu" ;;
     *) echo "" ;;
   esac
@@ -52,12 +53,12 @@ num_eq() {
 }
 
 # Day 1 grading (same rules), plus two Day 2 checks:
-#   PLACEHOLDER-LEAK = a [TYPE_n] token reached the client: restore is broken
+#   PLACEHOLDER-LEAK = a placeholder (with or without brackets) reached the client
 #   NAME-WRONG       = values right, but the restored name is not the expected one
 grade() {
   local c="$1" j st inc amt base name want
   j=$(cat "$2")
-  if printf '%s' "$j" | grep -qE '\[(NAME|EMAIL|PHONE|SSN|CARD|DOB)_[0-9]+\]'; then
+  if printf '%s' "$j" | grep -qE '(NAME|EMAIL|PHONE|SSN|CARD|DOB)_[0-9]+'; then
     echo PLACEHOLDER-LEAK; return
   fi
   st=$(field "$j" status)

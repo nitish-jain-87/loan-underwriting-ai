@@ -119,4 +119,33 @@ class PiiMaskerTest {
         assertThat(masked).isEqualTo(input);
         assertThat(originals).isEmpty();
     }
+
+    @Test
+    void case11_masksDateOfBirth() {
+        Map<String, String> originals = new LinkedHashMap<>();
+
+        String masked = masker.mask("born 04/12/1985", originals);
+
+        assertThat(masked).isEqualTo("born [DOB_1]");
+    }
+
+    @Test
+    void case12_restoresPlaceholderWithoutBrackets() {
+        Map<String, String> originals = new LinkedHashMap<>();
+        originals.put("[NAME_1]", "Tom Becker");
+
+        String restored = masker.restore("{\"applicantName\":\"NAME_1\"}", originals);
+
+        assertThat(restored).isEqualTo("{\"applicantName\":\"Tom Becker\"}");
+    }
+
+    @Test
+    void case13_bareRestoreNeverMatchesInsideLongerPlaceholder() {
+        Map<String, String> originals = new LinkedHashMap<>();
+        originals.put("[NAME_1]", "Tom Becker");
+
+        String restored = masker.restore("NAME_10", originals);
+
+        assertThat(restored).isEqualTo("NAME_10");
+    }
 }
